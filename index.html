@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Contatos para Designers</title>
+<style>
+  :root {
+    --bg: #f7f5f2; --card: #ffffff; --ink: #1f1d1a; --muted: #6f6a63;
+    --line: #e4dfd8; --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fdf1dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151413; --card: #1e1c1a; --ink: #f1ede7; --muted: #a39d94;
+            --line: #33302c; --accent: #7fb5a3; --accent-ink: #10201a; --warn: #f0c27a; --warn-bg: #3a2c12; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  input[type=search] { width: 100%; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink);
+          padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .9rem; }
+  .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .count { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .cat { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
+  .nome { font-size: 1.1rem; font-weight: 600; margin: 2px 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .obs { margin: 8px 0 0; font-size: .92rem; }
+  .origem { margin-top: 10px; font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .tag-warn { background: var(--warn-bg); color: var(--warn); padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .btn { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
+         background: transparent; color: var(--ink); text-decoration: none; font: inherit; font-size: .88rem; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .empty { text-align: center; color: var(--muted); padding: 48px 0; }
+  .aviso { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: .9rem; }
+  .rodape { margin-top: 40px; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Contatos para Designers</h1>
+  <p class="sub">Fornecedores e prestadores indicados pela comunidade.</p>
+
+  <div id="aviso" class="aviso" hidden></div>
+  <input type="search" id="busca" placeholder="Buscar por nome, cidade, observação…" aria-label="Buscar">
+  <div class="chips" id="chips"></div>
+  <div class="count" id="count">Carregando…</div>
+  <div class="grid" id="lista"></div>
+  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.</p>
+</div>
+
+<script>
+/* ============================================================
+   CONFIGURAÇÃO
+   Cole abaixo o link CSV da sua planilha do Google
+   (Arquivo > Compartilhar > Publicar na web > aba dos contatos > CSV).
+   Se ficar vazio, o site usa os contatos de exemplo mais abaixo.
+   ============================================================ */
+const URL_PLANILHA = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSc6kPVcjIm7xlKSDl4pUGtd5yt9XjmKo6MHg9Yd2rxExGTZwjDSNs6zFsjujt_FxXXJPHfQTyGk06B/pub?output=csv";
+
+/* Meses após os quais um contato aparece com o selo "verificar". */
+const MESES_PARA_REVERIFICAR = 12;
+
+/* Contatos de exemplo (FICTÍCIOS). Usados só se URL_PLANILHA estiver vazia
+   ou se a planilha não carregar. */
+const EXEMPLOS = [
+  { nome: "Exemplo Marcenaria", categoria: "Marceneiro", telefone: "(11) 90000-0001", email: "", cidade: "São Paulo - SP", instagram: "", indicado_por: "Fulano", verificado_em: "2026-10-15", obs: "Exemplo fictício. Madeira maciça sob medida." },
+  { nome: "Exemplo Serralheria", categoria: "Serralheiro", telefone: "(11) 90000-0002", email: "contato@exemplo.com", cidade: "São Paulo - SP", instagram: "", indicado_por: "Ciclana", verificado_em: "2024-01-10", obs: "Exemplo fictício. Estruturas metálicas e acabamentos." },
+  { nome: "Exemplo Tapeçaria", categoria: "Tapeceiro", telefone: "(11) 90000-0003", email: "", cidade: "Osasco - SP", instagram: "", indicado_por: "", verificado_em: "", obs: "Exemplo fictício. Estofados e reformas." },
+  { nome: "Exemplo Transportes", categoria: "Transportadora", telefone: "(11) 90000-0004", email: "", cidade: "Grande SP", instagram: "", indicado_por: "Fulano", verificado_em: "2026-09-02", obs: "Exemplo fictício. Fretes de móveis, com montagem." }
+];
+
+const $ = id => document.getElementById(id);
+let CONTATOS = [];
+let categoriaAtiva = "Todas";
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const digitos = s => String(s ?? "").replace(/\D/g, "");
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cur); cur = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = ""; rows.push(row); row = [];
+    } else cur += ch;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ""));
+}
+
+function csvParaContatos(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) return [];
+  const cab = rows[0].map(h => norm(h).trim().replace(/\s+/g, "_"));
+  return rows.slice(1).map(r => {
+    const o = {};
+    cab.forEach((h, i) => o[h] = (r[i] ?? "").trim());
+    return o;
+  }).filter(o => o.nome && o.categoria);
+}
+
+/* ---------- Datas ---------- */
+function parseData(s) {
+  s = String(s || "").trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  return null;
+}
+const fmtData = d => d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+function desatualizado(d) {
+  if (!d) return true;
+  const limite = new Date(); limite.setMonth(limite.getMonth() - MESES_PARA_REVERIFICAR);
+  return d < limite;
+}
+
+/* ---------- UI ---------- */
+function linkWhats(tel) {
+  let d = digitos(tel);
+  if (d.length < 10) return null;
+  if (!d.startsWith("55")) d = "55" + d;
+  return "https://wa.me/" + d;
+}
+
+function categorias() {
+  return [...new Set(CONTATOS.map(c => c.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+function renderChips() {
+  const todas = ["Todas", ...categorias()];
+  $("chips").innerHTML = todas.map(c =>
+    `<button class="chip" type="button" data-cat="${esc(c)}" aria-pressed="${c === categoriaAtiva}">${esc(c)}</button>`
+  ).join("");
+}
+
+function render() {
+  const q = norm($("busca").value.trim());
+  const lista = CONTATOS
+    .filter(c => categoriaAtiva === "Todas" || c.categoria === categoriaAtiva)
+    .filter(c => !q || norm([c.nome, c.categoria, c.cidade, c.obs, c.indicado_por].join(" ")).includes(q))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  $("count").textContent = lista.length + (lista.length === 1 ? " contato" : " contatos");
+  if (!lista.length) { $("lista").innerHTML = '<div class="empty" style="grid-column:1/-1">Nenhum contato encontrado.</div>'; return; }
+
+  $("lista").innerHTML = lista.map(c => {
+    const wa = linkWhats(c.telefone);
+    const ig = (c.instagram || "").replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "");
+    const botoes = [
+      wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : "",
+      c.telefone ? `<a class="btn" href="tel:${digitos(c.telefone)}">Ligar</a>` : "",
+      c.email ? `<a class="btn" href="mailto:${esc(c.email)}">E-mail</a>` : "",
+      ig ? `<a class="btn" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">Instagram</a>` : ""
+    ].join("");
+    const d = parseData(c.verificado_em);
+    const verif = d
+      ? `<span>Verificado em ${esc(fmtData(d))}</span>`
+      : `<span>Sem data de verificação</span>`;
+    const selo = desatualizado(d) ? `<span class="tag-warn">verificar</span>` : "";
+    const ind = c.indicado_por ? `<span>Indicado por ${esc(c.indicado_por)}</span>` : "";
+    return `<article class="card">
+      <div class="cat">${esc(c.categoria)}</div>
+      <div class="nome">${esc(c.nome)}</div>
+      <div class="meta">${esc([c.telefone, c.cidade].filter(Boolean).join(" · "))}</div>
+      ${c.obs ? `<p class="obs">${esc(c.obs)}</p>` : ""}
+      <div class="origem">${ind}${verif}${selo}</div>
+      <div class="actions">${botoes}</div>
+    </article>`;
+  }).join("");
+}
+
+function aviso(msg) { $("aviso").textContent = msg; $("aviso").hidden = !msg; }
+
+async function carregar() {
+  if (!URL_PLANILHA) {
+    CONTATOS = EXEMPLOS;
+    aviso("Modo de demonstração: mostrando contatos de exemplo. Configure URL_PLANILHA para usar sua planilha.");
+    return;
+  }
+  try {
+    const r = await fetch(URL_PLANILHA, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    CONTATOS = csvParaContatos(await r.text());
+    if (!CONTATOS.length) throw new Error("planilha vazia ou colunas fora do padrão");
+  } catch (e) {
+    console.error("Falha ao carregar a planilha:", e);
+    CONTATOS = [];
+    aviso("Não foi possível carregar a lista agora. Tente recarregar a página em instantes.");
+  }
+}
+
+$("busca").addEventListener("input", render);
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  categoriaAtiva = b.dataset.cat;
+  renderChips(); render();
+});
+
+carregar().then(() => { renderChips(); render(); });
+</script>
+</body>
+</html>
