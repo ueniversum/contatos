@@ -4,15 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark light">
 <title>Contatos para Designers</title>
 <style>
+  /* Padrão: escuro. Só muda para claro se o navegador/sistema do usuário pedir claro. */
   :root {
-    --bg: #f7f5f2; --card: #ffffff; --ink: #1f1d1a; --muted: #6f6a63;
-    --line: #e4dfd8; --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fdf1dc;
+    color-scheme: dark;
+    --bg: #151413; --card: #1e1c1a; --ink: #f1ede7; --muted: #a39d94;
+    --line: #33302c; --accent: #7fb5a3; --accent-ink: #10201a; --warn: #f0c27a; --warn-bg: #3a2c12;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151413; --card: #1e1c1a; --ink: #f1ede7; --muted: #a39d94;
-            --line: #33302c; --accent: #7fb5a3; --accent-ink: #10201a; --warn: #f0c27a; --warn-bg: #3a2c12; }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --bg: #f7f5f2; --card: #ffffff; --ink: #1f1d1a; --muted: #6f6a63;
+      --line: #e4dfd8; --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fdf1dc;
+    }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
@@ -54,7 +60,7 @@
   <div class="chips" id="chips"></div>
   <div class="count" id="count">Carregando…</div>
   <div class="grid" id="lista"></div>
-  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.</p>
+  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.<br>Versão 10.1.0</p>
 </div>
 
 <script>
@@ -133,6 +139,14 @@ function desatualizado(d) {
   return d < limite;
 }
 
+/* Aceita só endereços http(s); acrescenta https:// quando faltar. */
+function urlSegura(s) {
+  s = String(s || "").trim();
+  if (!s) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s;
+  return /^https?:\/\//i.test(s) ? s : "";
+}
+
 /* ---------- UI ---------- */
 function linkWhats(tel) {
   let d = digitos(tel);
@@ -165,16 +179,18 @@ function render() {
   $("lista").innerHTML = lista.map(c => {
     const wa = linkWhats(c.telefone);
     const ig = (c.instagram || "").replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "");
+    const site = urlSegura(c.site);
     const botoes = [
       wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : "",
       c.telefone ? `<a class="btn" href="tel:${digitos(c.telefone)}">Ligar</a>` : "",
       c.email ? `<a class="btn" href="mailto:${esc(c.email)}">E-mail</a>` : "",
-      ig ? `<a class="btn" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">Instagram</a>` : ""
+      ig ? `<a class="btn" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">Instagram</a>` : "",
+      site ? `<a class="btn" href="${esc(site)}" target="_blank" rel="noopener">Site</a>` : ""
     ].join("");
     const d = parseData(c.verificado_em);
     const verif = d
-      ? `<span>Verificado em ${esc(fmtData(d))}</span>`
-      : `<span>Sem data de verificação</span>`;
+      ? `<span>Atualizado em ${esc(fmtData(d))}</span>`
+      : `<span>Sem data de atualização</span>`;
     const selo = desatualizado(d) ? `<span class="tag-warn">verificar</span>` : "";
     const ind = c.indicado_por ? `<span>Indicado por ${esc(c.indicado_por)}</span>` : "";
     return `<article class="card">
