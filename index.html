@@ -13,12 +13,16 @@
     color-scheme: dark;
     --bg: #151413; --card: #1e1c1a; --ink: #f1ede7; --muted: #a39d94;
     --line: #33302c; --accent: #7fb5a3; --accent-ink: #10201a; --warn: #f0c27a; --warn-bg: #3a2c12;
+    --hover: rgba(255,255,255,.10);          /* botões neutros: cinza claro por cima */
+    --hover-cor: rgba(60,60,60,.24);          /* botões coloridos: cinza escurece a cor */
   }
   @media (prefers-color-scheme: light) {
     :root {
       color-scheme: light;
       --bg: #f7f5f2; --card: #ffffff; --ink: #1f1d1a; --muted: #6f6a63;
       --line: #e4dfd8; --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fdf1dc;
+      --hover: rgba(0,0,0,.07);
+      --hover-cor: rgba(60,60,60,.24);
     }
   }
   * { box-sizing: border-box; }
@@ -33,9 +37,25 @@
   .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink);
           padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .9rem; }
   .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+  /* Botão que abre/fecha as categorias (só aparece no celular) */
+  .toggle-cats { display: none; width: 100%; margin-top: 12px; align-items: center; justify-content: space-between;
+                 padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+                 color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+  .toggle-cats .mais { font-size: 1.3rem; line-height: 1; color: var(--accent); }
+  @media (max-width: 640px) {
+    .toggle-cats { display: flex; }
+    .chips { display: none; margin: 12px 0 16px; }
+    .chips.aberto { display: flex; }
+    .count { margin-top: 14px; }
+  }
   .count { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
   .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  /* Cantos "squircle" (curvatura contínua). Só nos navegadores que já suportam; nos demais ficam arredondados comuns. */
+  @supports (corner-shape: squircle) {
+    .card { border-radius: 22px; corner-shape: squircle; }
+  }
   .cat { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
   .nome { font-size: 1.1rem; font-weight: 600; margin: 2px 0 4px; }
   .meta { color: var(--muted); font-size: .9rem; }
@@ -46,6 +66,25 @@
   .btn { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
          background: transparent; color: var(--ink); text-decoration: none; font: inherit; font-size: .88rem; cursor: pointer; }
   .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+  /* Hover: uma camada cinza por cima da cor atual (cinza claro nos neutros, mais escuro nos coloridos) */
+  .btn, .chip, .toggle-cats, .topo { transition: box-shadow .15s ease, opacity .2s ease, transform .2s ease; }
+  .btn.primary, .chip[aria-pressed=true] { --hover: var(--hover-cor); }
+  @media (hover: hover) {
+    .btn:hover, .chip:hover, .toggle-cats:hover { box-shadow: inset 0 0 0 999px var(--hover); }
+    .topo:hover { box-shadow: 0 2px 10px rgba(0,0,0,.25), inset 0 0 0 999px var(--hover); }
+  }
+  .btn:focus-visible, .chip:focus-visible, .toggle-cats:focus-visible, .topo:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Botão "voltar ao topo" */
+  .topo { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+          width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+          border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; padding: 0;
+          box-shadow: 0 2px 10px rgba(0,0,0,.25); opacity: 0; transform: translateY(8px); pointer-events: none; }
+  .topo.visivel { opacity: 1; transform: none; pointer-events: auto; }
+  .topo svg { width: 20px; height: 20px; }
+  @media (prefers-reduced-motion: reduce) { .btn, .chip, .toggle-cats, .topo { transition: none; } }
   .empty { text-align: center; color: var(--muted); padding: 48px 0; }
   .aviso { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: .9rem; }
   .rodape { margin-top: 40px; color: var(--muted); font-size: .8rem; }
@@ -58,11 +97,18 @@
 
   <div id="aviso" class="aviso" hidden></div>
   <input type="search" id="busca" placeholder="Buscar por nome, cidade, observação…" aria-label="Buscar">
+  <button type="button" class="toggle-cats" id="toggleCats" aria-expanded="false" aria-controls="chips">
+    <span id="toggleLabel">Categorias</span><span class="mais" id="toggleMais" aria-hidden="true">+</span>
+  </button>
   <div class="chips" id="chips"></div>
   <div class="count" id="count">Carregando…</div>
   <div class="grid" id="lista"></div>
-  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.<br>Versão 1.2.1</p>
+  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.<br>Versão 1.3.0</p>
 </div>
+
+<button type="button" class="topo" id="topo" aria-label="Voltar ao topo">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+</button>
 
 <script>
 /* ============================================================
@@ -178,11 +224,22 @@ function categorias() {
   return [...m].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
+const telaPequena = window.matchMedia("(max-width: 640px)");
+
+function atualizarToggle() {
+  const aberto = $("chips").classList.contains("aberto");
+  const ativa = categoriaAtiva === "todas" ? null : categorias().find(c => c.key === categoriaAtiva);
+  $("toggleLabel").textContent = ativa ? "Categoria: " + ativa.label : "Categorias";
+  $("toggleMais").textContent = aberto ? "−" : "+";
+  $("toggleCats").setAttribute("aria-expanded", String(aberto));
+}
+
 function renderChips() {
   const todas = [{ key: "todas", label: "Todas" }, ...categorias()];
   $("chips").innerHTML = todas.map(c =>
     `<button class="chip" type="button" data-cat="${esc(c.key)}" aria-pressed="${c.key === categoriaAtiva}">${esc(c.label)}</button>`
   ).join("");
+  atualizarToggle();
 }
 
 function render() {
@@ -248,8 +305,24 @@ $("chips").addEventListener("click", e => {
   const b = e.target.closest(".chip");
   if (!b) return;
   categoriaAtiva = b.dataset.cat;
+  if (telaPequena.matches) $("chips").classList.remove("aberto");   // no celular, recolhe após escolher
   renderChips(); render();
 });
+
+$("toggleCats").addEventListener("click", () => {
+  $("chips").classList.toggle("aberto");
+  atualizarToggle();
+});
+
+/* Botão "voltar ao topo": aparece depois de rolar um pouco. */
+const botaoTopo = $("topo");
+const atualizarTopo = () => botaoTopo.classList.toggle("visivel", window.scrollY > 400);
+window.addEventListener("scroll", atualizarTopo, { passive: true });
+botaoTopo.addEventListener("click", () => {
+  const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduzir ? "auto" : "smooth" });
+});
+atualizarTopo();
 
 carregar().then(() => { renderChips(); render(); });
 </script>
