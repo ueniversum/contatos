@@ -15,6 +15,7 @@
     --line: #33302c; --accent: #7fb5a3; --accent-ink: #10201a; --warn: #f0c27a; --warn-bg: #3a2c12;
     --hover: rgba(255,255,255,.10);          /* botões neutros: cinza claro por cima */
     --hover-cor: rgba(60,60,60,.24);          /* botões coloridos: cinza escurece a cor */
+    --alerta: #ee8a80; --alerta-bg: #3d1f1c;  /* "não recomendado" */
   }
   @media (prefers-color-scheme: light) {
     :root {
@@ -23,6 +24,7 @@
       --line: #e4dfd8; --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fdf1dc;
       --hover: rgba(0,0,0,.07);
       --hover-cor: rgba(60,60,60,.24);
+      --alerta: #b3261e; --alerta-bg: #fbe9e7;
     }
   }
   * { box-sizing: border-box; }
@@ -37,6 +39,9 @@
   .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink);
           padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .9rem; }
   .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+  .chip.alerta { border-color: var(--alerta); color: var(--alerta); }
+  .chip.alerta[aria-pressed=true] { background: var(--alerta); border-color: var(--alerta); color: var(--bg); }
 
   /* Botão que abre/fecha as categorias (só aparece no celular) */
   .toggle-cats { display: none; width: 100%; margin-top: 12px; align-items: center; justify-content: space-between;
@@ -61,6 +66,11 @@
   .meta { color: var(--muted); font-size: .9rem; }
   .obs { margin: 8px 0 0; font-size: .92rem; }
   .origem { margin-top: 10px; font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  .card.alerta { border-color: var(--alerta); }
+  .selo-alerta { display: inline-block; margin-bottom: 8px; padding: 2px 10px; border-radius: 999px;
+                 background: var(--alerta-bg); color: var(--alerta); font-size: .78rem; font-weight: 700; }
+  .nota { background: var(--alerta-bg); color: var(--alerta); border-radius: 10px; padding: 10px 14px;
+          margin-bottom: 12px; font-size: .88rem; }
   .tag-warn { background: var(--warn-bg); color: var(--warn); padding: 1px 8px; border-radius: 999px; font-weight: 600; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .btn { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
@@ -102,8 +112,9 @@
   </button>
   <div class="chips" id="chips"></div>
   <div class="count" id="count">Carregando…</div>
+  <div id="nota" class="nota" hidden>Estes registros se baseiam em fatos comprovados e informados com a fonte. O profissional citado pode pedir revisão ao curador da lista.</div>
   <div class="grid" id="lista"></div>
-  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.<br>Versão 1.3.0</p>
+  <p class="rodape">Os dados são indicações de colegas. Confirme prazos e valores diretamente com cada prestador.<br>Versão 1.4.0</p>
 </div>
 
 <button type="button" class="topo" id="topo" aria-label="Voltar ao topo">
@@ -134,6 +145,7 @@ const EXEMPLOS = [
 const $ = id => document.getElementById(id);
 let CONTATOS = [];
 let categoriaAtiva = "todas";
+const CHAVE_ALERTA = "__nao_recomendados__";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -218,9 +230,15 @@ function listaCategorias(c) {
   return (c._cats = out);
 }
 
+/* Coluna "recomendacao": "Não recomendado" marca o contato. Vazio ou "Recomendado" = contato normal. */
+function naoRecomendado(c) {
+  if (c._nr === undefined) c._nr = norm(c.recomendacao).trim().startsWith("nao");
+  return c._nr;
+}
+
 function categorias() {
   const m = new Map();
-  CONTATOS.forEach(c => listaCategorias(c).forEach(x => { if (!m.has(x.key)) m.set(x.key, x.label); }));
+  CONTATOS.filter(c => !naoRecomendado(c)).forEach(c => listaCategorias(c).forEach(x => { if (!m.has(x.key)) m.set(x.key, x.label); }));
   return [...m].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
@@ -228,7 +246,9 @@ const telaPequena = window.matchMedia("(max-width: 640px)");
 
 function atualizarToggle() {
   const aberto = $("chips").classList.contains("aberto");
-  const ativa = categoriaAtiva === "todas" ? null : categorias().find(c => c.key === categoriaAtiva);
+  const ativa = categoriaAtiva === "todas" ? null
+    : categoriaAtiva === CHAVE_ALERTA ? { label: "Não recomendados" }
+    : categorias().find(c => c.key === categoriaAtiva);
   $("toggleLabel").textContent = ativa ? "Categoria: " + ativa.label : "Categorias";
   $("toggleMais").textContent = aberto ? "−" : "+";
   $("toggleCats").setAttribute("aria-expanded", String(aberto));
@@ -236,27 +256,36 @@ function atualizarToggle() {
 
 function renderChips() {
   const todas = [{ key: "todas", label: "Todas" }, ...categorias()];
+  if (CONTATOS.some(naoRecomendado)) todas.push({ key: CHAVE_ALERTA, label: "Não recomendados", alerta: true });
   $("chips").innerHTML = todas.map(c =>
-    `<button class="chip" type="button" data-cat="${esc(c.key)}" aria-pressed="${c.key === categoriaAtiva}">${esc(c.label)}</button>`
+    `<button class="chip${c.alerta ? " alerta" : ""}" type="button" data-cat="${esc(c.key)}" aria-pressed="${c.key === categoriaAtiva}">${esc(c.label)}</button>`
   ).join("");
   atualizarToggle();
 }
 
 function render() {
   const q = norm($("busca").value.trim());
+  const modoAlerta = categoriaAtiva === CHAVE_ALERTA;
+  /* Não recomendados ficam fora da lista normal; aparecem no filtro próprio
+     e também quando alguém busca (para o aviso aparecer ao pesquisar o nome). */
   const lista = CONTATOS
-    .filter(c => categoriaAtiva === "todas" || listaCategorias(c).some(x => x.key === categoriaAtiva))
+    .filter(c => modoAlerta ? naoRecomendado(c) : (!naoRecomendado(c) || q))
+    .filter(c => modoAlerta || categoriaAtiva === "todas" || listaCategorias(c).some(x => x.key === categoriaAtiva))
     .filter(c => !q || norm([c.nome, c.categoria, c.cidade, c.obs, c.indicado_por].join(" ")).includes(q))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-  $("count").textContent = lista.length + (lista.length === 1 ? " contato" : " contatos");
-  if (!lista.length) { $("lista").innerHTML = '<div class="empty" style="grid-column:1/-1">Nenhum contato encontrado.</div>'; return; }
+  $("nota").hidden = !modoAlerta;
+  const unidade = modoAlerta ? ["registro", "registros"] : ["contato", "contatos"];
+  $("count").textContent = lista.length + " " + (lista.length === 1 ? unidade[0] : unidade[1]);
+  if (!lista.length) { $("lista").innerHTML = '<div class="empty" style="grid-column:1/-1">Nada encontrado.</div>'; return; }
 
   $("lista").innerHTML = lista.map(c => {
     const wa = linkWhats(c.telefone);
     const ig = (c.instagram || "").replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "");
     const site = urlSegura(c.site);
-    const botoes = [
+    const flag = naoRecomendado(c);
+    const comprov = urlSegura(c.comprovacao);
+    const botoes = flag ? (comprov ? `<a class="btn" href="${esc(comprov)}" target="_blank" rel="noopener">Ver comprovação</a>` : "") : [
       wa ? `<a class="btn primary" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : "",
       c.telefone ? `<a class="btn" href="tel:${digitos(c.telefone)}">Ligar</a>` : "",
       c.email ? `<a class="btn" href="mailto:${esc(c.email)}">E-mail</a>` : "",
@@ -268,14 +297,15 @@ function render() {
       ? `<span>Atualizado em ${esc(fmtData(d))}</span>`
       : `<span>Sem data de atualização</span>`;
     const selo = desatualizado(d) ? `<span class="tag-warn">verificar</span>` : "";
-    const ind = c.indicado_por ? `<span>Indicado por ${esc(c.indicado_por)}</span>` : "";
-    return `<article class="card">
+    const ind = (!flag && c.indicado_por) ? `<span>Indicado por ${esc(c.indicado_por)}</span>` : "";
+    return `<article class="card${flag ? " alerta" : ""}">
+      ${flag ? '<div class="selo-alerta">Não recomendado</div>' : ""}
       <div class="cat">${esc(listaCategorias(c).map(x => x.label).join(" · "))}</div>
       <div class="nome">${esc(c.nome)}</div>
       <div class="meta">${esc([c.telefone, c.cidade].filter(Boolean).join(" · "))}</div>
       ${c.obs ? `<p class="obs">${esc(c.obs)}</p>` : ""}
       <div class="origem">${ind}${verif}${selo}</div>
-      <div class="actions">${botoes}</div>
+      ${botoes ? `<div class="actions">${botoes}</div>` : ""}
     </article>`;
   }).join("");
 }
